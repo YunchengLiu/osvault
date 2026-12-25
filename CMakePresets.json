@@ -24,7 +24,7 @@
             }
         },
         {
-            "name": "win-clangcl",
+            "name": "win",
             "hidden": true,
             "inherits": "base",
             "condition": {
@@ -35,7 +35,12 @@
             "architecture": {
                 "value": "x64",
                 "strategy": "external"
-            },
+            }
+        },
+        {
+            "name": "win-clangcl",
+            "hidden": true,
+            "inherits": "win",
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "clang-cl.exe",
                 "CMAKE_RC_COMPILER": "llvm-rc",
@@ -59,16 +64,7 @@
         {
             "name": "win-msvc",
             "hidden": true,
-            "inherits": "base",
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Windows"
-            },
-            "architecture": {
-                "value": "x64",
-                "strategy": "external"
-            },
+            "inherits": "win",
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "cl.exe"
             }
@@ -101,14 +97,19 @@
             }
         },
         {
-            "name": "linux-gcc",
+            "name": "linux",
             "hidden": true,
             "inherits": "base",
             "condition": {
                 "type": "equals",
                 "lhs": "${hostSystemName}",
                 "rhs": "Linux"
-            },
+            }
+        },
+        {
+            "name": "linux-gcc",
+            "hidden": true,
+            "inherits": "linux",
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "g++"
             }
@@ -142,37 +143,37 @@
         {
             "name": "linux-clang",
             "hidden": true,
-            "inherits": "base",
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Linux"
-            },
+            "inherits": "linux",
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "clang++"
-            },
+            }
+        },
+        {
+            "name": "linux-clang-libcxx",
+            "hidden": true,
+            "inherits": "linux-clang",
             "environment": {
                 "CXXFLAGS": "-stdlib=libc++",
                 "LDFLAGS": "-fuse-ld=lld --rtlib=compiler-rt --unwindlib=libunwind"
             }
         },
         {
-            "name": "linux-clang-dbg",
-            "inherits": "linux-clang",
+            "name": "linux-clang-libcxx-dbg",
+            "inherits": "linux-clang-libcxx",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug"
             }
         },
         {
-            "name": "linux-clang-rel",
-            "inherits": "linux-clang",
+            "name": "linux-clang-libcxx-rel",
+            "inherits": "linux-clang-libcxx",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
         },
         {
-            "name": "linux-clang-sanitize",
-            "inherits": "linux-clang",
+            "name": "linux-clang-libcxx-sanitize",
+            "inherits": "linux-clang-libcxx",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo",
                 "BUILD_SHARED_LIBS": false
@@ -180,6 +181,28 @@
             "environment": {
                 "CXXFLAGS": "-stdlib=libc++ -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
                 "UBSAN_OPTIONS": "print_stacktrace=1"
+            }
+        },
+        {
+            "name": "linux-clang-libstdcxx",
+            "hidden": true,
+            "inherits": "linux-clang",
+            "environment": {
+                "CXXFLAGS": "-stdlib=libstdc++"
+            }
+        },
+        {
+            "name": "linux-clang-libstdcxx-dbg",
+            "inherits": "linux-clang-libstdcxx",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "linux-clang-libstdcxx-rel",
+            "inherits": "linux-clang-libstdcxx",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
             }
         },
         {
@@ -193,22 +216,30 @@
             }
         },
         {
-            "name": "macos-dbg",
+            "name": "macos-appleclang",
+            "hidden": true,
             "inherits": "macos",
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "/usr/bin/clang++"
+            }
+        },
+        {
+            "name": "macos-appleclang-dbg",
+            "inherits": "macos-appleclang",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug"
             }
         },
         {
-            "name": "macos-rel",
-            "inherits": "macos",
+            "name": "macos-appleclang-rel",
+            "inherits": "macos-appleclang",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
         },
         {
-            "name": "macos-sanitize",
-            "inherits": "macos",
+            "name": "macos-appleclang-sanitize",
+            "inherits": "macos-appleclang",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo",
                 "BUILD_SHARED_LIBS": false
@@ -216,6 +247,28 @@
             "environment": {
                 "CXXFLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
                 "UBSAN_OPTIONS": "print_stacktrace=1"
+            }
+        },
+        {
+            "name": "macos-clang",
+            "hidden": true,
+            "inherits": "macos",
+            "cacheVariables": {
+                "CMAKE_CXX_COMPILER": "clang++"
+            }
+        },
+        {
+            "name": "macos-clang-dbg",
+            "inherits": "macos-clang",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "macos-clang-rel",
+            "inherits": "macos-clang",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
             }
         }
     ],
@@ -279,18 +332,28 @@
             "inherits": "linux"
         },
         {
-            "name": "linux-clang-dbg",
-            "configurePreset": "linux-clang-dbg",
+            "name": "linux-clang-libcxx-dbg",
+            "configurePreset": "linux-clang-libcxx-dbg",
             "inherits": "linux"
         },
         {
-            "name": "linux-clang-rel",
-            "configurePreset": "linux-clang-rel",
+            "name": "linux-clang-libcxx-rel",
+            "configurePreset": "linux-clang-libcxx-rel",
             "inherits": "linux"
         },
         {
-            "name": "linux-clang-sanitize",
-            "configurePreset": "linux-clang-sanitize",
+            "name": "linux-clang-libcxx-sanitize",
+            "configurePreset": "linux-clang-libcxx-sanitize",
+            "inherits": "linux"
+        },
+        {
+            "name": "linux-clang-libstdcxx-dbg",
+            "configurePreset": "linux-clang-libstdcxx-dbg",
+            "inherits": "linux"
+        },
+        {
+            "name": "linux-clang-libstdcxx-rel",
+            "configurePreset": "linux-clang-libstdcxx-rel",
             "inherits": "linux"
         },
         {
@@ -303,18 +366,28 @@
             }
         },
         {
-            "name": "macos-dbg",
-            "configurePreset": "macos-dbg",
+            "name": "macos-appleclang-dbg",
+            "configurePreset": "macos-appleclang-dbg",
             "inherits": "macos"
         },
         {
-            "name": "macos-rel",
-            "configurePreset": "macos-rel",
+            "name": "macos-appleclang-rel",
+            "configurePreset": "macos-appleclang-rel",
             "inherits": "macos"
         },
         {
-            "name": "macos-sanitize",
-            "configurePreset": "macos-sanitize",
+            "name": "macos-appleclang-sanitize",
+            "configurePreset": "macos-appleclang-sanitize",
+            "inherits": "macos"
+        },
+        {
+            "name": "macos-clang-dbg",
+            "configurePreset": "macos-clang-dbg",
+            "inherits": "macos"
+        },
+        {
+            "name": "macos-clang-rel",
+            "configurePreset": "macos-clang-rel",
             "inherits": "macos"
         }
     ],
@@ -391,18 +464,28 @@
             "inherits": "linux"
         },
         {
-            "name": "linux-clang-dbg",
-            "configurePreset": "linux-clang-dbg",
+            "name": "linux-clang-libcxx-dbg",
+            "configurePreset": "linux-clang-libcxx-dbg",
             "inherits": "linux"
         },
         {
-            "name": "linux-clang-rel",
-            "configurePreset": "linux-clang-rel",
+            "name": "linux-clang-libcxx-rel",
+            "configurePreset": "linux-clang-libcxx-rel",
             "inherits": "linux"
         },
         {
-            "name": "linux-clang-sanitize",
-            "configurePreset": "linux-clang-sanitize",
+            "name": "linux-clang-libcxx-sanitize",
+            "configurePreset": "linux-clang-libcxx-sanitize",
+            "inherits": "linux"
+        },
+        {
+            "name": "linux-clang-libstdcxx-dbg",
+            "configurePreset": "linux-clang-libstdcxx-dbg",
+            "inherits": "linux"
+        },
+        {
+            "name": "linux-clang-libstdcxx-rel",
+            "configurePreset": "linux-clang-libstdcxx-rel",
             "inherits": "linux"
         },
         {
@@ -416,18 +499,28 @@
             "inherits": "base"
         },
         {
-            "name": "macos-dbg",
-            "configurePreset": "macos-dbg",
+            "name": "macos-appleclang-dbg",
+            "configurePreset": "macos-appleclang-dbg",
             "inherits": "macos"
         },
         {
-            "name": "macos-rel",
-            "configurePreset": "macos-rel",
+            "name": "macos-appleclang-rel",
+            "configurePreset": "macos-appleclang-rel",
             "inherits": "macos"
         },
         {
-            "name": "macos-sanitize",
-            "configurePreset": "macos-sanitize",
+            "name": "macos-appleclang-sanitize",
+            "configurePreset": "macos-appleclang-sanitize",
+            "inherits": "macos"
+        },
+        {
+            "name": "macos-clang-dbg",
+            "configurePreset": "macos-clang-dbg",
+            "inherits": "macos"
+        },
+        {
+            "name": "macos-clang-rel",
+            "configurePreset": "macos-clang-rel",
             "inherits": "macos"
         }
     ]

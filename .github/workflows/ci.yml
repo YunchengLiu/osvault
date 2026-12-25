@@ -102,13 +102,13 @@ jobs:
                     - {os: windows-2022, preset: win-msvc-dbg, shared: false}
                     - {os: ubuntu-latest, preset: linux-gcc-dbg, shared: false}
                     - {os: ubuntu-latest, preset: linux-gcc-rel, shared: true}
-                    - {os: ubuntu-latest, preset: linux-clang-rel, shared: true}
-                    - {os: ubuntu-latest, preset: linux-clang-sanitize, shared: false}
+                    - {os: ubuntu-latest, preset: linux-clang-libcxx-rel, shared: true}
+                    - {os: ubuntu-latest, preset: linux-clang-libcxx-sanitize, shared: false}
                     - {os: ubuntu-24.04, preset: linux-gcc-dbg, shared: false}
-                    - {os: macos-26, preset: macos-dbg, shared: false}
-                    - {os: macos-26, preset: macos-rel, shared: true}
-                    - {os: macos-26, preset: macos-sanitize, shared: false}
-                    - {os: macos-15, preset: macos-dbg, shared: false}
+                    - {os: macos-26, preset: macos-appleclang-dbg, shared: false}
+                    - {os: macos-26, preset: macos-appleclang-rel, shared: true}
+                    - {os: macos-26, preset: macos-appleclang-sanitize, shared: false}
+                    - {os: macos-15, preset: macos-appleclang-dbg, shared: false}
         env:
             PRESET: ${{ matrix.preset }}
             BUILD_SHARED_LIBS: ${{ matrix.shared && 'ON' || 'OFF' }}

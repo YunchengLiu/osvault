@@ -83,6 +83,9 @@ interaction setting.
 - `max_key_size()` and `max_value_size()` report byte limits. `SIZE_MAX` means
   no known fixed limit; native storage may still reject large inputs.
 - Operations that require user interaction report an error.
+- **macOS** requires an existing default file-based Keychain.
+- **Linux** requires a session D-Bus and an unlocked default Secret Service
+  collection.
 
 See the [public header](osvault/osvault.h) for the complete API contract.
 
@@ -92,12 +95,9 @@ Requires CMake 3.28+, Ninja, and a compiler and standard library with C++23 supp
 
 ### Platform setup
 
-- **Windows:** install Visual Studio C++ build tools and the Windows SDK, then
-  use an x64 Visual Studio developer environment. The clang-cl presets also need
-  `clang-cl`, `llvm-rc`, and `llvm-mt` on `PATH`.
-- **macOS:** use a recent Xcode or Command Line Tools installation with Apple
-  Clang. At runtime, applications need access to an existing default file-based
-  Keychain.
+- **Windows:** MSVC or clang-cl with the Windows SDK.
+- **macOS:** Xcode or Command Line Tools. For standalone LLVM, put its
+  `clang++` first on `PATH`.
 - **Linux:** install pkg-config, libsecret 0.18+, and GIO 2.48+ development files.
   On Debian/Ubuntu:
 
@@ -106,13 +106,8 @@ Requires CMake 3.28+, Ninja, and a compiler and standard library with C++23 supp
   sudo apt install pkg-config libsecret-1-dev libglib2.0-dev
   ```
 
-  GCC presets need GCC 15 or newer as `g++` on `PATH`. LLVM presets use `clang++`
-  with libc++/libc++abi, LLD, compiler-rt, and LLVM libunwind. Install matching
-  LLVM components.
-
-  At runtime, applications need a session D-Bus and an existing, unlocked default
-  keyring from a Secret Service provider such as GNOME Keyring (`gnome-keyring`
-  on Debian/Ubuntu).
+  Use libstdc++ from GCC 15 or later, or libc++ with matching libc++abi, LLD,
+  compiler-rt, and LLVM libunwind.
 
 ### Configure and build
 
@@ -175,8 +170,7 @@ find_package(osvault CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE osvault::osvault)
 ```
 
-Use matching build configurations and C++ standard libraries for osvault and the
-application; Linux LLVM presets use libc++.
+Use matching build configurations and C++ standard libraries for osvault and the application.
 
 For source integration, replace `find_package` with
 `add_subdirectory(path/to/osvault EXCLUDE_FROM_ALL)` and link the same target.
