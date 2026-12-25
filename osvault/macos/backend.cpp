@@ -135,8 +135,13 @@ namespace osvault::detail {
             if (CFStringGetBytes(text, range, kCFStringEncodingUTF8, 0, 0, nullptr, 0, &length) != range.length) {
                 return std::nullopt;
             }
-            std::string result(static_cast<std::size_t>(length), '\0');
-            CFStringGetBytes(text, range, kCFStringEncodingUTF8, 0, 0, reinterpret_cast<UInt8*>(result.data()), length, nullptr);
+            std::string result;
+            result.resize_and_overwrite(static_cast<std::size_t>(length), [=](char* data, std::size_t size) noexcept {
+                CFIndex    written{};
+                auto const converted =
+                    CFStringGetBytes(text, range, kCFStringEncodingUTF8, 0, 0, reinterpret_cast<UInt8*>(data), length, &written);
+                return converted == range.length && written == length ? size : 0uz;
+            });
             if (result.empty() || result.contains('\0')) {
                 return std::nullopt;
             }
