@@ -1,3 +1,5 @@
+#include <CoreFoundation/CoreFoundation.h>
+#include <Security/Security.h>
 #include <array>
 #include <cstddef>
 #include <cstdio>
@@ -11,8 +13,6 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include <CoreFoundation/CoreFoundation.h>
-#include <Security/Security.h>
 
 // Private Keychain creation and deletion require the deprecated file-based APIs
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -52,9 +52,7 @@ int main(int const argc, char** const argv) {
         for (std::size_t index = 0; index < stores.size(); ++index) {
             auto const path = (root / names[index]).string();
             if (action == "setup") {
-                require_success(
-                    SecKeychainCreate(path.c_str(), 8, "test-key", false, nullptr, std::out_ptr(stores[index]))
-                );
+                require_success(SecKeychainCreate(path.c_str(), 8, "test-key", false, nullptr, std::out_ptr(stores[index])));
             } else {
                 auto status = SecKeychainOpen(path.c_str(), std::out_ptr(stores[index]));
                 if (status == errSecSuccess) {
@@ -68,7 +66,7 @@ int main(int const argc, char** const argv) {
         }
         if (action == "setup") {
             require_success(SecKeychainSetDefault(stores.front().get()));
-            std::array<void const*, 2> refs{stores.front().get(), stores.back().get()};
+            std::array<void const*, 2>                                                     refs{stores.front().get(), stores.back().get()};
             std::unique_ptr<std::remove_pointer_t<CFArrayRef>, decltype(&CFRelease)> const list{
                 CFArrayCreate(nullptr, refs.data(), 2, &kCFTypeArrayCallBacks), CFRelease
             };

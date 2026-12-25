@@ -1,63 +1,52 @@
----
-# Formatting baseline: clang-format 22.x
 BasedOnStyle: LLVM
-Language: Cpp
-Standard: Latest
+Standard: c++23
+ColumnLimit: 140
 IndentWidth: 4
-ContinuationIndentWidth: 4
-ConstructorInitializerIndentWidth: 4
-AccessModifierOffset: -4
-UseTab: Never
 TabWidth: 4
-ColumnLimit: 120
-AlignAfterOpenBracket: BlockIndent
-AlignArrayOfStructures: Left
-AlignConsecutiveAssignments:
-    Enabled: true
-    PadOperators: true
-AlignConsecutiveDeclarations:
-    Enabled: true
-    PadOperators: true
-AlignConsecutiveMacros:
-    Enabled: true
-    AcrossEmptyLines: true
-AlignOperands: DontAlign
-AllowShortFunctionsOnASingleLine: Empty
-AllowShortLambdasOnASingleLine: All
-AllowShortCaseLabelsOnASingleLine: true
-AllowShortIfStatementsOnASingleLine: Never
-AllowShortLoopsOnASingleLine: false
-BreakBeforeBraces: Attach
-BreakConstructorInitializers: AfterColon
-BreakTemplateDeclarations: Yes
-BreakBeforeConceptDeclarations: Always
-PackConstructorInitializers: NextLineOnly
-IndentCaseLabels: true
-IndentRequiresClause: true
-NamespaceIndentation: All
-InsertBraces: true
-InsertNewlineAtEOF: true
 LineEnding: LF
-MaxEmptyLinesToKeep: 2
-DerivePointerAlignment: false
+InsertNewlineAtEOF: true
+
+NamespaceIndentation: All
+AccessModifierOffset: -4
+IndentCaseLabels: true
+
+AlignOperands: DontAlign
+AlignArrayOfStructures: Left
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+AlignConsecutiveMacros: AcrossEmptyLines
 PointerAlignment: Left
-ReferenceAlignment: Pointer
-QualifierAlignment: Right
-RequiresClausePosition: OwnLine
+
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+BreakAfterOpenBracketIf: true
+BreakBeforeCloseBracketIf: true
+
+AllowShortFunctionsOnASingleLine: Empty
+BreakAfterReturnType: ExceptShortType
+AllowBreakBeforeNoexceptSpecifier: OnlyWithParen
+PackParameters:
+  BinPack: OnePerLine
+AllowAllParametersOfDeclarationOnNextLine: false
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+BreakConstructorInitializers: AfterColon
+PackConstructorInitializers: NextLineOnly
+BreakAfterOpenBracketBracedList: true
+BreakBeforeCloseBracketBracedList: true
+
 SpaceAfterTemplateKeyword: false
-SpacesBeforeTrailingComments: 1
-IncludeBlocks: Merge
-IncludeCategories:
-    - Regex: '^<([[:alnum:]_]+)>$'
-      Priority: 1
-    - Regex: '^<.*[\\/].*>$'
-      Priority: 2
-    - Regex: '^<[^\\/]+\.[[:alpha:]]+>$'
-      Priority: 3
-    - Regex: '^".*[\\/].*"$'
-      Priority: 4
-    - Regex: '^".*"$'
-      Priority: 5
-SortIncludes: CaseSensitive
-SortUsingDeclarations: LexicographicNumeric
-...
+BreakTemplateDeclarations: Yes
+BreakBeforeTemplateCloser: true
+
+BreakBinaryOperations:
+  Default: Never
+  PerOperator:
+    - Operators: ['&&', '||']
+      Style: RespectPrecedence
+      MinChainLength: 3
+
+KeepEmptyLines:
+  AtStartOfBlock: false
+  AtStartOfFile: false
+ReflowComments: IndentOnly

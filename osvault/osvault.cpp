@@ -1,4 +1,5 @@
 #include "osvault.h"
+#include "backend.h"
 #include <algorithm>
 #include <cstddef>
 #include <expected>
@@ -9,7 +10,6 @@
 #include <system_error>
 #include <utility>
 #include <vector>
-#include "backend.h"
 
 namespace osvault {
 
@@ -55,7 +55,6 @@ namespace osvault {
     }
 
     // Keep the public query a member alongside the name-dependent key limit
-    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
     std::size_t vault::max_value_size() const noexcept {
         return detail::max_value_size();
     }

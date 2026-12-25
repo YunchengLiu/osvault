@@ -1,8 +1,14 @@
 #include "osvault/backend.h"
+#include "error.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <expected>
+#include <gio/gio.h>
+#include <glib-object.h>
+#include <glib.h>
+#include <glibconfig.h>
+#include <libsecret/secret.h>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -12,12 +18,6 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
-#include <gio/gio.h>
-#include <libsecret/secret.h>
-#include <glib-object.h>
-#include <glib.h>
-#include <glibconfig.h>
-#include "error.h"
 
 namespace osvault::detail {
     namespace {
@@ -36,9 +36,7 @@ namespace osvault::detail {
         void dismiss(SecretPrompt* const prompt) noexcept {
             // Request dismissal without invoking the interactive Prompt method
             std::unique_ptr<GVariant, decltype(&g_variant_unref)> const response{
-                g_dbus_proxy_call_sync(
-                    G_DBUS_PROXY(prompt), "Dismiss", nullptr, G_DBUS_CALL_FLAGS_NONE, -1, nullptr, nullptr
-                ),
+                g_dbus_proxy_call_sync(G_DBUS_PROXY(prompt), "Dismiss", nullptr, G_DBUS_CALL_FLAGS_NONE, -1, nullptr, nullptr),
                 g_variant_unref
             };
         }
@@ -47,27 +45,20 @@ namespace osvault::detail {
             // Synchronous libsecret operations also use the asynchronous prompt entry points internally
             auto* const service   = static_cast<SecretServiceClass*>(type);
             service->prompt_async = [](SecretService* const self, SecretPrompt* const prompt, GVariantType const*,
-                                       GCancellable* const cancel, GAsyncReadyCallback const callback,
-                                       gpointer const data) noexcept {
+                                       GCancellable* const cancel, GAsyncReadyCallback const callback, gpointer const data) noexcept {
                 dismiss(prompt);
                 object_ptr<GTask> const task{g_task_new(self, cancel, callback, data), g_object_unref};
                 g_task_return_error(
-                    task.get(),
-                    g_error_new_literal(
-                        G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED, "Secret Service interaction is disabled"
-                    )
+                    task.get(), g_error_new_literal(G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED, "Secret Service interaction is disabled")
                 );
             };
-            service->prompt_finish = [](SecretService*, GAsyncResult* const result,
-                                        GError** const error) noexcept -> GVariant* {
+            service->prompt_finish = [](SecretService*, GAsyncResult* const result, GError** const error) noexcept -> GVariant* {
                 return static_cast<GVariant*>(g_task_propagate_pointer(G_TASK(result), error));
             };
             service->prompt_sync = [](SecretService*, SecretPrompt* const prompt, GCancellable*, GVariantType const*,
                                       GError** const error) noexcept -> GVariant* {
                 dismiss(prompt);
-                g_set_error_literal(
-                    error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED, "Secret Service interaction is disabled"
-                );
+                g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED, "Secret Service interaction is disabled");
                 return nullptr;
             };
         }
@@ -84,21 +75,18 @@ namespace osvault::detail {
         // Preserve the normal mapping for all other native errors
         [[nodiscard]] std::error_code connection_error(GError const* const error) {
             auto const code = error ? native_error(*error) : std::make_error_code(std::errc::no_such_device);
-            return code == std::errc::no_such_file_or_directory ? std::make_error_code(std::errc::no_such_device)
-                                                                : code;
+            return code == std::errc::no_such_file_or_directory ? std::make_error_code(std::errc::no_such_device) : code;
         }
 
         [[nodiscard]] std::expected<connection, std::error_code> connect() {
             // Only the prompt virtual functions differ; no additional instance or class storage is needed
             static auto const service_type = g_type_register_static_simple(
-                SECRET_TYPE_SERVICE, "OsvaultService", sizeof(SecretServiceClass), service_class_init,
-                sizeof(SecretService), nullptr, GTypeFlags{}
+                SECRET_TYPE_SERVICE, "OsvaultService", sizeof(SecretServiceClass), service_class_init, sizeof(SecretService), nullptr,
+                GTypeFlags{}
             );
             error_ptr  error{nullptr, g_error_free};
             connection result;
-            result.service.reset(
-                secret_service_open_sync(service_type, nullptr, SECRET_SERVICE_NONE, nullptr, std::out_ptr(error))
-            );
+            result.service.reset(secret_service_open_sync(service_type, nullptr, SECRET_SERVICE_NONE, nullptr, std::out_ptr(error)));
             if (!result.service) {
                 return std::unexpected{connection_error(error.get())};
             }
@@ -139,14 +127,10 @@ namespace osvault::detail {
             return result;
         }
 
-        [[nodiscard]] std::expected<items_ptr, std::error_code>
-        search(SecretCollection* const collection, GHashTable* const attributes) {
+        [[nodiscard]] std::expected<items_ptr, std::error_code> search(SecretCollection* const collection, GHashTable* const attributes) {
             error_ptr error{nullptr, g_error_free};
             items_ptr result{
-                secret_collection_search_sync(
-                    collection, &schema, attributes, SECRET_SEARCH_ALL, nullptr, std::out_ptr(error)
-                ),
-                free_items
+                secret_collection_search_sync(collection, &schema, attributes, SECRET_SEARCH_ALL, nullptr, std::out_ptr(error)), free_items
             };
             if (error) {
                 return std::unexpected{native_error(*error)};
@@ -203,8 +187,7 @@ namespace osvault::detail {
         return std::numeric_limits<std::size_t>::max();
     }
 
-    std::expected<std::vector<std::byte>, std::error_code>
-    try_read(std::string_view const group, std::string_view const key) {
+    std::expected<std::vector<std::byte>, std::error_code> try_read(std::string_view const group, std::string_view const key) {
         auto const context = connect();
         if (!context) {
             return std::unexpected{context.error()};
@@ -225,17 +208,14 @@ namespace osvault::detail {
         if (secret_item_load_secret_sync(item, nullptr, std::out_ptr(error)) == 0) {
             return std::unexpected{native_error(*error)};
         }
-        std::unique_ptr<SecretValue, decltype(&secret_value_unref)> const secret{
-            secret_item_get_secret(item), secret_value_unref
-        };
-        gsize             length = 0;
-        auto const* const data   = secret_value_get(secret.get(), &length);
-        auto const        bytes  = std::as_bytes(std::span{data, length});
+        std::unique_ptr<SecretValue, decltype(&secret_value_unref)> const secret{secret_item_get_secret(item), secret_value_unref};
+        gsize                                                             length = 0;
+        auto const* const                                                 data   = secret_value_get(secret.get(), &length);
+        auto const                                                        bytes  = std::as_bytes(std::span{data, length});
         return std::vector<std::byte>{std::from_range, bytes};
     }
 
-    std::error_code
-    try_write(std::string_view const group, std::string_view const key, std::span<std::byte const> const value) {
+    std::error_code try_write(std::string_view const group, std::string_view const key, std::span<std::byte const> const value) {
         // Negative lengths mean strlen to libsecret, so reject values that cannot be represented by gssize
         if (value.size() > static_cast<std::size_t>(std::numeric_limits<gssize>::max())) {
             return std::make_error_code(std::errc::value_too_large);
@@ -246,16 +226,15 @@ namespace osvault::detail {
         }
         auto const fields = attributes(group, key);
         // libsecret consumes the same byte representation through a char pointer
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-        auto const* const data = reinterpret_cast<char const*>(value.data());
+        auto const* const                                                 data = reinterpret_cast<char const*>(value.data());
         std::unique_ptr<SecretValue, decltype(&secret_value_unref)> const secret{
             secret_value_new(data, static_cast<gssize>(value.size()), "application/octet-stream"), secret_value_unref
         };
         error_ptr                    error{nullptr, g_error_free};
         object_ptr<SecretItem> const item{
             secret_item_create_sync(
-                context->collection.get(), &schema, fields.get(), "osvault", secret.get(), SECRET_ITEM_CREATE_REPLACE,
-                nullptr, std::out_ptr(error)
+                context->collection.get(), &schema, fields.get(), "osvault", secret.get(), SECRET_ITEM_CREATE_REPLACE, nullptr,
+                std::out_ptr(error)
             ),
             g_object_unref
         };

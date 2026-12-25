@@ -1,5 +1,8 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 
+#include "tests/error.h"
+#include <CoreFoundation/CoreFoundation.h>
+#include <Security/Security.h>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -7,11 +10,13 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <doctest/doctest.h>
 #include <exception>
 #include <expected>
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <osvault/osvault.h>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -22,11 +27,6 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include <CoreFoundation/CoreFoundation.h>
-#include <Security/Security.h>
-#include <doctest/doctest.h>
-#include <osvault/osvault.h>
-#include "tests/error.h"
 
 // Private Keychain inspection requires the deprecated file-based APIs
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -51,7 +51,9 @@ namespace {
     [[nodiscard]] keychain_ptr keychain(bool const neighbor = false) {
         auto const* const root = std::getenv("OSVAULT_TEST_ROOT");
         auto const* const home = std::getenv("HOME");
-        if (!root || !home || std::filesystem::path{home} != std::filesystem::path{root} / "home" ||
+        if (!root ||
+            !home ||
+            std::filesystem::path{home} != std::filesystem::path{root} / "home" ||
             !std::filesystem::is_regular_file(std::filesystem::path{root} / "session.txt")) {
             throw std::runtime_error{"Run native tests through CTest with the macOS session fixture"};
         }
@@ -73,9 +75,7 @@ namespace {
 
     [[nodiscard]] std::vector<item_ptr> enumerate(SecKeychainRef const store) {
         search_ptr search{nullptr, CFRelease};
-        require_success(
-            SecKeychainSearchCreateFromAttributes(store, kSecGenericPasswordItemClass, nullptr, std::out_ptr(search))
-        );
+        require_success(SecKeychainSearchCreateFromAttributes(store, kSecGenericPasswordItemClass, nullptr, std::out_ptr(search)));
         std::vector<item_ptr> result;
         while (true) {
             item_ptr   item{nullptr, CFRelease};
@@ -162,8 +162,7 @@ namespace {
         UInt32     length{};
         void*      data = nullptr;
         require_success(SecKeychainFindGenericPassword(
-            store.get(), static_cast<UInt32>(name.size()), name.data(), static_cast<UInt32>(key.size()), key.data(),
-            &length, &data, nullptr
+            store.get(), static_cast<UInt32>(name.size()), name.data(), static_cast<UInt32>(key.size()), key.data(), &length, &data, nullptr
         ));
         auto const free_data = [](void* const pointer) noexcept { (void)SecKeychainItemFreeContent(nullptr, pointer); };
         std::unique_ptr<void, decltype(free_data)> const owner{data, free_data};
@@ -174,8 +173,7 @@ namespace {
         return {std::from_range, bytes};
     }
 
-    void
-    check_record(osvault::vault const& storage, std::string_view const key, std::span<std::byte const> const value) {
+    void check_record(osvault::vault const& storage, std::string_view const key, std::span<std::byte const> const value) {
         CHECK(std::ranges::equal(native_read(storage.name(), key), value));
     }
 
@@ -184,8 +182,8 @@ namespace {
         auto const name  = std::format("osvlt/{}", storage.name());
         CHECK(
             SecKeychainFindGenericPassword(
-                store.get(), static_cast<UInt32>(name.size()), name.data(), static_cast<UInt32>(key.size()), key.data(),
-                nullptr, nullptr, nullptr
+                store.get(), static_cast<UInt32>(name.size()), name.data(), static_cast<UInt32>(key.size()), key.data(), nullptr, nullptr,
+                nullptr
             ) == errSecItemNotFound
         );
     }
@@ -193,7 +191,9 @@ namespace {
     [[nodiscard]] int check_missing() {
         auto const* const root = std::getenv("OSVAULT_TEST_ROOT");
         auto const* const home = std::getenv("HOME");
-        if (!root || !home || std::filesystem::path{home} != std::filesystem::path{root} / "missing-home" ||
+        if (!root ||
+            !home ||
+            std::filesystem::path{home} != std::filesystem::path{root} / "missing-home" ||
             !std::filesystem::is_regular_file(std::filesystem::path{root} / "session.txt")) {
             throw std::runtime_error{"Missing private failure environment"};
         }
@@ -205,10 +205,13 @@ namespace {
         }
         osvault::vault storage{std::string{fixture_group}};
         auto const     missing = std::make_error_code(std::errc::no_such_device);
-        if (storage.try_read("key") != std::unexpected{missing} || storage.try_write("key", {}) != missing ||
+        if (storage.try_read("key") != std::unexpected{missing} ||
+            storage.try_write("key", {}) != missing ||
             storage.try_erase("key") != std::unexpected{missing} ||
-            storage.try_get_keys() != std::unexpected{missing} || storage.try_clear() != missing ||
-            osvault::try_enumerate() != std::unexpected{missing} || osvault::try_clear(storage.name()) != missing) {
+            storage.try_get_keys() != std::unexpected{missing} ||
+            storage.try_clear() != missing ||
+            osvault::try_enumerate() != std::unexpected{missing} ||
+            osvault::try_clear(storage.name()) != missing) {
             return 1;
         }
         auto const same_error = [missing](auto const operation) {
@@ -219,9 +222,12 @@ namespace {
             }
             return false;
         };
-        return same_error([&] { (void)storage.read("key"); }) && same_error([&] { storage.write("key", {}); }) &&
-                same_error([&] { (void)storage.erase("key"); }) && same_error([&] { (void)storage.get_keys(); }) &&
-                same_error([&] { storage.clear(); }) && same_error([] { (void)osvault::enumerate(); }) &&
+        return same_error([&] { (void)storage.read("key"); }) &&
+                same_error([&] { storage.write("key", {}); }) &&
+                same_error([&] { (void)storage.erase("key"); }) &&
+                same_error([&] { (void)storage.get_keys(); }) &&
+                same_error([&] { storage.clear(); }) &&
+                same_error([] { (void)osvault::enumerate(); }) &&
                 same_error([&] { osvault::clear(storage.name()); })
             ? 0
             : 1;
@@ -230,8 +236,7 @@ namespace {
     void inject(std::string_view const service, std::string_view const key, bool const neighbor = false) {
         auto const store = keychain(neighbor);
         require_success(SecKeychainAddGenericPassword(
-            store.get(), static_cast<UInt32>(service.size()), service.data(), static_cast<UInt32>(key.size()),
-            key.data(), 0, "", nullptr
+            store.get(), static_cast<UInt32>(service.size()), service.data(), static_cast<UInt32>(key.size()), key.data(), 0, "", nullptr
         ));
     }
 } // namespace
@@ -310,7 +315,6 @@ TEST_CASE_FIXTURE(vault_fixture, "vault name lifecycle" * doctest::test_suite("n
     CHECK_FALSE(std::ranges::contains(osvault::enumerate(), neighbor.name()));
     CHECK_FALSE(osvault::try_clear(storage.name()));
 }
-
 
 TEST_CASE_FIXTURE(vault_fixture, "vault keychain isolation" * doctest::test_suite("native")) {
     osvault::vault storage{group()};

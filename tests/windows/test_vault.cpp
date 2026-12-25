@@ -1,15 +1,21 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 
+#include "../error.h"
+#include <Windows.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdio>
+#include <cwchar>
 #include <cwctype>
+#include <doctest/doctest.h>
 #include <exception>
 #include <expected>
 #include <format>
 #include <memory>
 #include <ostream>
+#include <osvault/osvault.h>
+#include <osvault/windows/hex_codec.h>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -17,12 +23,7 @@
 #include <system_error>
 #include <utility>
 #include <vector>
-#include <doctest/doctest.h>
-#include <osvault/osvault.h>
-#include <osvault/windows/hex_codec.h>
-#include <Windows.h>
 #include <wincred.h>
-#include "../error.h"
 
 using std::string_literals::operator""s;
 using std::string_view_literals::operator""sv;
@@ -120,13 +121,11 @@ namespace {
     };
 
     [[nodiscard]] std::wstring target_for(osvault::vault const& storage, std::string_view const key) {
-        auto const text =
-            std::format("osvlt/{}/{}", osvault::detail::encode_hex(storage.name()), osvault::detail::encode_hex(key));
+        auto const text = std::format("osvlt/{}/{}", osvault::detail::encode_hex(storage.name()), osvault::detail::encode_hex(key));
         return {text.begin(), text.end()};
     }
 
-    void
-    check_record(osvault::vault const& storage, std::string_view const key, std::span<std::byte const> const value) {
+    void check_record(osvault::vault const& storage, std::string_view const key, std::span<std::byte const> const value) {
         auto const                                        target = target_for(storage, key);
         std::unique_ptr<CREDENTIALW, decltype(&CredFree)> record{nullptr, &CredFree};
         REQUIRE(CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, std::out_ptr(record)) != 0);
@@ -139,8 +138,8 @@ namespace {
     void check_absent(osvault::vault const& storage, std::string_view const key) {
         auto const                                        target = target_for(storage, key);
         std::unique_ptr<CREDENTIALW, decltype(&CredFree)> record{nullptr, &CredFree};
-        auto const found = CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, std::out_ptr(record));
-        auto const error = GetLastError();
+        auto const                                        found = CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, std::out_ptr(record));
+        auto const                                        error = GetLastError();
         CHECK(found == 0);
         if (found == 0) {
             CHECK(error == ERROR_NOT_FOUND);
@@ -418,7 +417,7 @@ TEST_CASE_FIXTURE(vault_fixture, "vault record filtering" * doctest::test_suite(
     CHECK_FALSE(std::ranges::contains(osvault::enumerate(), storage.name()));
     for (auto const& untouched : foreign) {
         std::unique_ptr<CREDENTIALW, decltype(&CredFree)> record{nullptr, &CredFree};
-        auto const found = CredReadW(untouched.c_str(), CRED_TYPE_GENERIC, 0, std::out_ptr(record));
+        auto const                                        found = CredReadW(untouched.c_str(), CRED_TYPE_GENERIC, 0, std::out_ptr(record));
         CHECK(found);
     }
     auto const missing = std::error_code{ERROR_NOT_FOUND, std::system_category()};

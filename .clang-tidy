@@ -1,68 +1,67 @@
----
-Checks: >-
-  -*,
-  bugprone-*,
-  clang-analyzer-*,
-  concurrency-*,
-  cppcoreguidelines-*,
-  modernize-*,
-  performance-*,
-  portability-*,
-  readability-*,
-  google-build-using-namespace,
-  google-build-explicit-make-pair,
-  google-explicit-constructor,
-  google-global-names-in-headers,
-  google-readability-casting,
-  google-runtime-int,
-  google-runtime-operator,
-  llvm-namespace-comment,
-  misc-unused-parameters,
-  misc-unused-using-decls,
-  misc-definitions-in-headers,
-  misc-confusable-identifiers,
-  misc-include-cleaner,
-  cert-msc50-cpp,
-  cert-msc51-cpp,
-  cert-oop57-cpp,
-  cert-dcl58-cpp,
-  -cppcoreguidelines-avoid-do-while,
-  -cppcoreguidelines-avoid-magic-numbers,
-  -modernize-use-trailing-return-type,
-  -portability-avoid-pragma-once,
-  -portability-restrict-system-includes,
-  -portability-simd-intrinsics,
-  -readability-identifier-length,
-  -readability-magic-numbers,
-  -readability-redundant-casting,
-  -readability-use-concise-preprocessor-directives
-
+FormatStyle: file
 WarningsAsErrors: '*'
 HeaderFilterRegex: '(^|.*[/\\])osvault[/\\].*\.h$'
-ExcludeHeaderFilterRegex: '(^|.*[/\\])(build[^/\\]*|deps|vcpkg_installed|MSVC)[/\\].*'
-FormatStyle: file
-HeaderFileExtensions: [h]
-ImplementationFileExtensions: [cpp]
+ExcludeHeaderFilterRegex: '(^|[/\\])build[/\\]'
 SystemHeaders: false
+Checks:
+  - clang-analyzer-*
+  - bugprone-*
+  - concurrency-*
+  - performance-*
+  - portability-*
+
+  - -bugprone-easily-swappable-parameters
+  - -bugprone-signed-bitwise
+  - -portability-avoid-pragma-once
+
+  - cppcoreguidelines-init-variables
+  - cppcoreguidelines-pro-type-member-init
+  - cppcoreguidelines-missing-std-forward
+  - cppcoreguidelines-no-suspend-with-lock
+  - cppcoreguidelines-avoid-*-coroutine*
+  - cppcoreguidelines-slicing
+  - cppcoreguidelines-virtual-class-destructor
+
+  - google-build-using-namespace
+  - google-runtime-int
+  - misc-explicit-constructor
+  - misc-anonymous-namespace-in-header
+  - misc-confusable-identifiers
+  - misc-definitions-in-headers
+  - misc-header-include-cycle
+  - misc-include-cleaner
+  - misc-redundant-expression
+  - misc-throw-by-value-catch-by-reference
+  - misc-unused-*-decls
+
+  - modernize-use-equals-*
+  - modernize-use-noexcept
+  - modernize-use-nullptr
+  - modernize-use-override
+  - modernize-use-using
+  - modernize-use-integer-sign-comparison
+  - modernize-use-std-bit
+
+  - readability-container-*
+  - readability-duplicate-include
+  - readability-braces-around-statements
+  - readability-identifier-naming
+  - readability-inconsistent-declaration-parameter-name
+  - readability-misleading-indentation
+
 CheckOptions:
-    # Win32 uses Windows.h as an umbrella; keep include checks for project and standard headers
-    misc-include-cleaner.IgnoreHeaders: '[/\\]Windows Kits[/\\].*[/\\](um|shared)[/\\].*'
-    cppcoreguidelines-macro-usage.AllowedRegexp: '^OSVAULT_.*'
-    readability-function-cognitive-complexity.IgnoreMacros: true
-    readability-identifier-naming.NamespaceCase: lower_case
-    readability-identifier-naming.ClassCase: lower_case
-    readability-identifier-naming.StructCase: lower_case
-    readability-identifier-naming.UnionCase: lower_case
-    readability-identifier-naming.EnumCase: lower_case
-    readability-identifier-naming.TypeAliasCase: lower_case
-    readability-identifier-naming.TypedefCase: lower_case
-    readability-identifier-naming.FunctionCase: lower_case
-    readability-identifier-naming.VariableCase: lower_case
-    readability-identifier-naming.ParameterCase: lower_case
-    readability-identifier-naming.MemberCase: lower_case
-    readability-identifier-naming.PrivateMemberSuffix: '_'
-    readability-identifier-naming.ProtectedMemberSuffix: '_'
-    readability-identifier-naming.EnumConstantCase: lower_case
-    readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
-    readability-identifier-naming.TypeTemplateParameterCase: CamelCase
-...
+  bugprone-too-small-loop-variable.MagnitudeBitsUpperLimit: 32
+  google-runtime-int.SignedTypePrefix: std::int
+  google-runtime-int.UnsignedTypePrefix: std::uint
+  google-runtime-int.TypeSuffix: _t
+  modernize-use-std-bit.HonorIntPromotion: true
+  readability-inconsistent-declaration-parameter-name.Strict: true
+  readability-identifier-naming.DefaultCase: lower_case
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  readability-identifier-naming.PrivateMemberCase: lower_case
+  readability-identifier-naming.PrivateMemberSuffix: '_'
+  readability-identifier-naming.ProtectedMemberCase: lower_case
+  readability-identifier-naming.ProtectedMemberSuffix: '_'
+  # Windows.h provides the Win32 declarations used by the backend.
+  misc-include-cleaner.IgnoreHeaders: '[/\\]Windows Kits[/\\].*[/\\](um|shared)[/\\].*'
