@@ -1,6 +1,6 @@
 #pragma once
-#include <system_error>
 #include <MacTypes.h>
+#include <system_error>
 
 namespace osvault::detail {
 

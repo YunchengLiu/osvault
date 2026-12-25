@@ -1,4 +1,15 @@
 #include "osvault/backend.h"
+#include "error.h"
+#include <CoreFoundation/CFArray.h>
+#include <CoreFoundation/CFBase.h>
+#include <CoreFoundation/CFData.h>
+#include <CoreFoundation/CFDictionary.h>
+#include <CoreFoundation/CFNumber.h>
+#include <CoreFoundation/CFString.h>
+#include <MacTypes.h>
+#include <Security/SecBase.h>
+#include <Security/SecItem.h>
+#include <Security/SecKeychain.h>
 #include <cassert>
 #include <cstddef>
 #include <expected>
@@ -15,17 +26,6 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include <CoreFoundation/CFArray.h>
-#include <CoreFoundation/CFBase.h>
-#include <CoreFoundation/CFData.h>
-#include <CoreFoundation/CFDictionary.h>
-#include <CoreFoundation/CFNumber.h>
-#include <CoreFoundation/CFString.h>
-#include <Security/SecBase.h>
-#include <Security/SecItem.h>
-#include <Security/SecKeychain.h>
-#include <MacTypes.h>
-#include "error.h"
 
 namespace osvault::detail {
     namespace {
@@ -39,8 +39,7 @@ namespace osvault::detail {
 
         [[nodiscard]] attrs_ptr attributes() {
             attrs_ptr result{
-                CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks),
-                CFRelease
+                CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks), CFRelease
             };
             if (!result) {
                 throw std::bad_alloc{};
@@ -48,14 +47,10 @@ namespace osvault::detail {
             return result;
         }
 
-        [[nodiscard]] std::error_code
-        set_text(CFMutableDictionaryRef const fields, CFStringRef const key, std::string_view const text) {
+        [[nodiscard]] std::error_code set_text(CFMutableDictionaryRef const fields, CFStringRef const key, std::string_view const text) {
             std::unique_ptr<std::remove_pointer_t<CFStringRef>, decltype(&CFRelease)> const value{
                 CFStringCreateWithBytes(
-                    nullptr,
-                    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-                    reinterpret_cast<UInt8 const*>(text.data()), static_cast<CFIndex>(text.size()),
-                    kCFStringEncodingUTF8, 0
+                    nullptr, reinterpret_cast<UInt8 const*>(text.data()), static_cast<CFIndex>(text.size()), kCFStringEncodingUTF8, 0
                 ),
                 CFRelease
             };
@@ -99,13 +94,12 @@ namespace osvault::detail {
                 return std::unexpected{std::make_error_code(std::errc::filename_too_long)};
             }
             query result;
-            result.fields = attributes();
-            auto const status =
-                noninteractive([&] noexcept { return SecKeychainCopyDefault(std::out_ptr(result.keychain)); });
+            result.fields     = attributes();
+            auto const status = noninteractive([&] noexcept { return SecKeychainCopyDefault(std::out_ptr(result.keychain)); });
             if (status != errSecSuccess) {
                 return std::unexpected{native_error(status)};
             }
-            void const* keychain = result.keychain.get();
+            void const*                                                                    keychain = result.keychain.get();
             std::unique_ptr<std::remove_pointer_t<CFArrayRef>, decltype(&CFRelease)> const scope{
                 CFArrayCreate(nullptr, &keychain, 1, &kCFTypeArrayCallBacks), CFRelease
             };
@@ -142,11 +136,7 @@ namespace osvault::detail {
                 return std::nullopt;
             }
             std::string result(static_cast<std::size_t>(length), '\0');
-            CFStringGetBytes(
-                text, range, kCFStringEncodingUTF8, 0, 0,
-                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-                reinterpret_cast<UInt8*>(result.data()), length, nullptr
-            );
+            CFStringGetBytes(text, range, kCFStringEncodingUTF8, 0, 0, reinterpret_cast<UInt8*>(result.data()), length, nullptr);
             if (result.empty() || result.contains('\0')) {
                 return std::nullopt;
             }
@@ -158,8 +148,7 @@ namespace osvault::detail {
             CFDictionarySetValue(query.fields.get(), kSecReturnRef, kCFBooleanTrue);
             CFDictionarySetValue(query.fields.get(), kSecMatchLimit, kSecMatchLimitAll);
             result_ptr result{nullptr, CFRelease};
-            auto const status =
-                noninteractive([&] noexcept { return SecItemCopyMatching(query.fields.get(), std::out_ptr(result)); });
+            auto const status = noninteractive([&] noexcept { return SecItemCopyMatching(query.fields.get(), std::out_ptr(result)); });
             if (status != errSecSuccess && status != errSecItemNotFound) {
                 return std::unexpected{native_error(status)};
             }
@@ -184,8 +173,7 @@ namespace osvault::detail {
         for (CFIndex index = 0; index < CFArrayGetCount(entries); ++index) {
             auto const* const fields  = static_cast<CFDictionaryRef>(CFArrayGetValueAtIndex(entries, index));
             auto const        service = text_field(fields, kSecAttrService);
-            if (service && service->starts_with(marker) && service->size() > marker.size() &&
-                text_field(fields, kSecAttrAccount)) {
+            if (service && service->starts_with(marker) && service->size() > marker.size() && text_field(fields, kSecAttrAccount)) {
                 names.push_back(service->substr(marker.size()));
             }
         }
@@ -201,16 +189,14 @@ namespace osvault::detail {
         return field_bytes;
     }
 
-    std::expected<std::vector<std::byte>, std::error_code>
-    try_read(std::string_view const group, std::string_view const key) {
+    std::expected<std::vector<std::byte>, std::error_code> try_read(std::string_view const group, std::string_view const key) {
         auto const query = make_query(group, key);
         if (!query) {
             return std::unexpected{query.error()};
         }
         CFDictionarySetValue(query->fields.get(), kSecReturnData, kCFBooleanTrue);
         result_ptr result{nullptr, CFRelease};
-        auto const status =
-            noninteractive([&] noexcept { return SecItemCopyMatching(query->fields.get(), std::out_ptr(result)); });
+        auto const status = noninteractive([&] noexcept { return SecItemCopyMatching(query->fields.get(), std::out_ptr(result)); });
         if (status != errSecSuccess) {
             return std::unexpected{native_error(status)};
         }
@@ -218,13 +204,11 @@ namespace osvault::detail {
         if (CFDataGetLength(data) == 0) {
             return std::vector<std::byte>{};
         }
-        auto const bytes =
-            std::as_bytes(std::span{CFDataGetBytePtr(data), static_cast<std::size_t>(CFDataGetLength(data))});
+        auto const bytes = std::as_bytes(std::span{CFDataGetBytePtr(data), static_cast<std::size_t>(CFDataGetLength(data))});
         return std::vector<std::byte>{std::from_range, bytes};
     }
 
-    std::error_code
-    try_write(std::string_view const group, std::string_view const key, std::span<std::byte const> const value) {
+    std::error_code try_write(std::string_view const group, std::string_view const key, std::span<std::byte const> const value) {
         if (value.size() > max_value_size()) {
             return std::make_error_code(std::errc::value_too_large);
         }
@@ -233,8 +217,7 @@ namespace osvault::detail {
             return query.error();
         }
         // File-based updates treat a null data pointer as unchanged, even at length zero
-        UInt8 const empty{};
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        UInt8 const       empty{};
         auto const* const bytes = value.empty() ? &empty : reinterpret_cast<UInt8 const*>(value.data());
         std::unique_ptr<std::remove_pointer_t<CFDataRef>, decltype(&CFRelease)> const data{
             CFDataCreateWithBytesNoCopy(nullptr, bytes, static_cast<CFIndex>(value.size()), kCFAllocatorNull), CFRelease

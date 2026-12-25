@@ -35,7 +35,7 @@ namespace osvault::detail {
         for (std::size_t index = 0; index < input.size(); index += 2) {
             auto const   pair  = input.substr(index, 2);
             auto const*  first = pair.data();
-            auto const*  last  = pair.data() + pair.size(); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+            auto const*  last  = pair.data() + pair.size();
             unsigned int byte{};
             // Unsigned parsing rejects signs; full consumption rejects partial matches such as "0G"
             auto const [ptr, error] = std::from_chars(first, last, byte, 16);

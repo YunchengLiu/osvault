@@ -1,4 +1,6 @@
 #include "osvault/backend.h"
+#include "hex_codec.h"
+#include <Windows.h>
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -13,9 +15,7 @@
 #include <system_error>
 #include <utility>
 #include <vector>
-#include <Windows.h>
 #include <wincred.h>
-#include "hex_codec.h"
 
 namespace osvault::detail {
     namespace {
@@ -37,8 +37,7 @@ namespace osvault::detail {
             return {encoded.begin(), encoded.end()};
         }
 
-        [[nodiscard]] std::expected<std::wstring, std::error_code>
-        target_name(std::string_view const group, std::string_view const key) {
+        [[nodiscard]] std::expected<std::wstring, std::error_code> target_name(std::string_view const group, std::string_view const key) {
             assert(!key.empty() && !key.contains('\0'));
             // Validate byte sizes before hex expansion or narrowing to Win32 lengths
             if (key.size() > max_key_size(group)) {
@@ -69,9 +68,8 @@ namespace osvault::detail {
             if (!std::ranges::all_of(encoded, [](wchar_t const ch) noexcept { return ch <= 0x7F; })) {
                 return std::nullopt;
             }
-            auto const narrow =
-                encoded | std::views::transform([](wchar_t const ch) noexcept { return static_cast<char>(ch); });
-            auto name = decode_hex(std::ranges::to<std::string>(narrow));
+            auto const narrow = encoded | std::views::transform([](wchar_t const ch) noexcept { return static_cast<char>(ch); });
+            auto       name   = decode_hex(std::ranges::to<std::string>(narrow));
             // Native records bypass public validation; names and keys must be nonempty and contain no null bytes
             if (!name || name->empty() || name->contains('\0')) {
                 return std::nullopt;
@@ -128,8 +126,7 @@ namespace osvault::detail {
         return CRED_MAX_CREDENTIAL_BLOB_SIZE;
     }
 
-    std::expected<std::vector<std::byte>, std::error_code>
-    try_read(std::string_view const group, std::string_view const key) {
+    std::expected<std::vector<std::byte>, std::error_code> try_read(std::string_view const group, std::string_view const key) {
         auto const target = target_name(group, key);
         if (!target) {
             return std::unexpected{target.error()};
@@ -145,8 +142,7 @@ namespace osvault::detail {
         return std::vector<std::byte>{bytes.begin(), bytes.end()};
     }
 
-    std::error_code
-    try_write(std::string_view const group, std::string_view const key, std::span<std::byte const> const value) {
+    std::error_code try_write(std::string_view const group, std::string_view const key, std::span<std::byte const> const value) {
         auto target = target_name(group, key);
         if (!target) {
             return target.error();
@@ -160,7 +156,6 @@ namespace osvault::detail {
         record.Persist            = CRED_PERSIST_LOCAL_MACHINE;
         record.CredentialBlobSize = static_cast<DWORD>(value.size());
         // WinCred declares mutable pointers but reads the supplied blob during this call
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast, cppcoreguidelines-pro-type-const-cast)
         record.CredentialBlob = reinterpret_cast<LPBYTE>(const_cast<std::byte*>(value.data()));
         if (CredWriteW(&record, 0) == 0) {
             return last_error();

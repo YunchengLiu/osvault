@@ -1,13 +1,13 @@
+#include "error.h"
+#include <doctest/doctest.h>
 #include <expected>
 #include <ostream>
+#include <osvault/osvault.h>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
-#include <doctest/doctest.h>
-#include <osvault/osvault.h>
-#include "error.h"
 
 using std::string_literals::operator""s;
 using std::string_view_literals::operator""sv;

@@ -1,10 +1,11 @@
+#include <doctest/doctest.h>
 #include <format>
-#include <ostream>
+// doctest streams captured std::string_view values with the MSVC STL.
+#include <ostream> // IWYU pragma: keep
+#include <osvault/windows/hex_codec.h>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <doctest/doctest.h>
-#include <osvault/windows/hex_codec.h>
 
 using std::string_view_literals::operator""sv;
 

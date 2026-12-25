@@ -1,4 +1,5 @@
 #pragma once
+#include "osvault/export.h"
 #include <cstddef>
 #include <expected>
 #include <span>
@@ -6,7 +7,6 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
-#include "osvault/export.h"
 
 namespace osvault {
 
@@ -103,8 +103,7 @@ namespace osvault {
         OSVAULT_EXPORT void clear();
 
         /// @copybrief read
-        [[nodiscard]] OSVAULT_EXPORT std::expected<std::vector<std::byte>, std::error_code>
-                                     try_read(std::string_view key) const;
+        [[nodiscard]] OSVAULT_EXPORT std::expected<std::vector<std::byte>, std::error_code> try_read(std::string_view key) const;
 
         /// @copybrief write
         [[nodiscard]] OSVAULT_EXPORT std::error_code try_write(std::string_view key, std::span<std::byte const> value);

@@ -1,16 +1,16 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <doctest/doctest.h>
+#include <gio/gio.h>
+#include <glib.h>
+#include <libsecret/secret.h>
 #include <memory>
 #include <ostream>
+#include <osvault/linux/error.h>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <doctest/doctest.h>
-#include <gio/gio.h>
-#include <libsecret/secret.h>
-#include <osvault/linux/error.h>
-#include <glib.h>
 
 namespace {
     // Construct before main so this check runs after function-local static destruction
@@ -19,8 +19,7 @@ namespace {
 
         ~exit_error_check() {
             if (error &&
-                (std::string_view{error.category().name()} != "g-dbus-error-quark" ||
-                 !error.message().contains("g-dbus-error-quark"))) {
+                (std::string_view{error.category().name()} != "g-dbus-error-quark" || !error.message().contains("g-dbus-error-quark"))) {
                 std::fputs("Native error identity was lost during static destruction\n", stderr);
                 std::_Exit(EXIT_FAILURE);
             }

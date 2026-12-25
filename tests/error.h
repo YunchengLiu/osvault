@@ -1,17 +1,19 @@
 #pragma once
 
 #include <concepts>
+#include <doctest/doctest.h>
 #include <exception>
-#include <ostream>
+// doctest streams std::error_code in failed comparisons with libstdc++.
+#include <ostream> // IWYU pragma: keep
 #include <source_location>
 #include <system_error>
-#include <doctest/doctest.h>
 
 // Preserve structured error checks without depending on localized exception messages
 template<typename Operation>
     requires std::invocable<Operation&>
 void expect_throw_with_code(
-    Operation operation, std::error_code const expected,
+    Operation                  operation,
+    std::error_code const      expected,
     std::source_location const location = std::source_location::current()
 ) {
     INFO("Expectation at ", location.file_name(), ':', location.line());

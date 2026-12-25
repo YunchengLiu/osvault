@@ -1,6 +1,6 @@
 #pragma once
-#include <system_error>
 #include <glib.h>
+#include <system_error>
 
 namespace osvault::detail {
 

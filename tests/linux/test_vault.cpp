@@ -1,17 +1,24 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 
+#include "../error.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <doctest/doctest.h>
 #include <exception>
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <gio/gio.h>
+#include <glib-object.h>
+#include <glib.h>
+#include <libsecret/secret.h>
 #include <limits>
 #include <memory>
 #include <ostream>
+#include <osvault/osvault.h>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -19,13 +26,6 @@
 #include <system_error>
 #include <utility>
 #include <vector>
-#include <doctest/doctest.h>
-#include <gio/gio.h>
-#include <libsecret/secret.h>
-#include <osvault/osvault.h>
-#include <glib-object.h>
-#include <glib.h>
-#include "../error.h"
 
 using std::string_literals::operator""s;
 using std::string_view_literals::operator""sv;
@@ -39,22 +39,23 @@ namespace {
     using error_ptr      = std::unique_ptr<GError, decltype(&g_error_free)>;
     using attributes_ptr = std::unique_ptr<GHashTable, decltype(&g_hash_table_unref)>;
 
-    [[nodiscard]] bool
-    matches_session_bus(std::string_view const session, std::string_view const bus, std::string_view const kind = {}) {
+    [[nodiscard]] bool matches_session_bus(std::string_view const session, std::string_view const bus, std::string_view const kind = {}) {
         constexpr auto prefix = "session-"sv;
         if (!session.starts_with(prefix) || session.size() == prefix.size()) {
             return false;
         }
         // Bind the bus address to the CTest session directory and the selected failure scenario
-        return bus ==
-            std::format("unix:abstract=osvault-{}{}{}", session.substr(prefix.size()), kind.empty() ? "" : "-", kind);
+        return bus == std::format("unix:abstract=osvault-{}{}{}", session.substr(prefix.size()), kind.empty() ? "" : "-", kind);
     }
 
     void require_isolation(std::string_view const kind = {}) {
         auto const* const root   = std::getenv("OSVAULT_TEST_ROOT");
         auto const* const bus    = std::getenv("OSVAULT_TEST_BUS");
         auto const* const actual = std::getenv("DBUS_SESSION_BUS_ADDRESS");
-        if (!root || !bus || !actual || std::string_view{bus} != actual ||
+        if (!root ||
+            !bus ||
+            !actual ||
+            std::string_view{bus} != actual ||
             !matches_session_bus(std::filesystem::path{root}.filename().string(), bus, kind) ||
             !std::filesystem::is_regular_file(std::filesystem::path{root} / "session.json")) {
             throw std::runtime_error{"Run native tests through CTest with the Linux session fixture"};
@@ -66,17 +67,13 @@ namespace {
         require_isolation();
         error_ptr                 error{nullptr, g_error_free};
         object_ptr<SecretService> service{
-            secret_service_open_sync(SECRET_TYPE_SERVICE, nullptr, SECRET_SERVICE_NONE, nullptr, std::out_ptr(error)),
-            g_object_unref
+            secret_service_open_sync(SECRET_TYPE_SERVICE, nullptr, SECRET_SERVICE_NONE, nullptr, std::out_ptr(error)), g_object_unref
         };
         if (!service) {
             throw std::runtime_error{error->message};
         }
         object_ptr<SecretCollection> result{
-            secret_collection_for_alias_sync(
-                service.get(), alias, SECRET_COLLECTION_NONE, nullptr, std::out_ptr(error)
-            ),
-            g_object_unref
+            secret_collection_for_alias_sync(service.get(), alias, SECRET_COLLECTION_NONE, nullptr, std::out_ptr(error)), g_object_unref
         };
         if (!result || secret_collection_get_locked(result.get())) {
             throw std::runtime_error{"Missing or locked isolated collection"};
@@ -132,8 +129,7 @@ namespace {
                 error_ptr                                                   error{nullptr, g_error_free};
                 std::unique_ptr<GVariant, decltype(&g_variant_unref)> const reply{
                     g_dbus_proxy_call_sync(
-                        G_DBUS_PROXY(item), "Delete", nullptr, G_DBUS_CALL_FLAGS_NONE, 5000, nullptr,
-                        std::out_ptr(error)
+                        G_DBUS_PROXY(item), "Delete", nullptr, G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, std::out_ptr(error)
                     ),
                     g_variant_unref
                 };
@@ -144,9 +140,7 @@ namespace {
                 if (!reply || std::string_view{prompt} != "/") {
                     auto const* const path = g_dbus_proxy_get_object_path(G_DBUS_PROXY(item));
                     if (error) {
-                        std::fprintf(
-                            stderr, "Cannot delete %s (%s:%d)\n", path, g_quark_to_string(error->domain), error->code
-                        );
+                        std::fprintf(stderr, "Cannot delete %s (%s:%d)\n", path, g_quark_to_string(error->domain), error->code);
                     } else {
                         std::fprintf(stderr, "Deleting %s requires interaction\n", path);
                     }
@@ -183,8 +177,10 @@ namespace {
     };
 
     void check_record(
-        osvault::vault const& storage, std::string_view const key, std::span<std::byte const> const value,
-        char const* const alias = SECRET_COLLECTION_DEFAULT
+        osvault::vault const&            storage,
+        std::string_view const           key,
+        std::span<std::byte const> const value,
+        char const* const                alias = SECRET_COLLECTION_DEFAULT
     ) {
         auto const [service, store] = collection(alias);
         auto const entries          = enumerate(store.get());
@@ -192,18 +188,17 @@ namespace {
         for (auto const* entry = entries.get(); entry; entry = entry->next) {
             auto* const          item = SECRET_ITEM(entry->data);
             attributes_ptr const fields{secret_item_get_attributes(item), g_hash_table_unref};
-            if (field(fields.get(), "xdg:schema") != "osvlt" || field(fields.get(), "group") != storage.name() ||
+            if (field(fields.get(), "xdg:schema") != "osvlt" ||
+                field(fields.get(), "group") != storage.name() ||
                 field(fields.get(), "key") != key) {
                 continue;
             }
             ++matches;
             error_ptr error{nullptr, g_error_free};
             REQUIRE(secret_item_load_secret_sync(item, nullptr, std::out_ptr(error)));
-            std::unique_ptr<SecretValue, decltype(&secret_value_unref)> const secret{
-                secret_item_get_secret(item), secret_value_unref
-            };
-            gsize             length = 0;
-            auto const* const data   = secret_value_get(secret.get(), &length);
+            std::unique_ptr<SecretValue, decltype(&secret_value_unref)> const secret{secret_item_get_secret(item), secret_value_unref};
+            gsize                                                             length = 0;
+            auto const* const                                                 data   = secret_value_get(secret.get(), &length);
             CHECK(std::ranges::equal(std::as_bytes(std::span{data, length}), value));
         }
         CHECK(matches == 1);
@@ -215,7 +210,8 @@ namespace {
         for (auto const* entry = entries.get(); entry; entry = entry->next) {
             attributes_ptr const fields{secret_item_get_attributes(SECRET_ITEM(entry->data)), g_hash_table_unref};
             CHECK_FALSE(
-                (field(fields.get(), "xdg:schema") == "osvlt" && field(fields.get(), "group") == storage.name() &&
+                (field(fields.get(), "xdg:schema") == "osvlt" &&
+                 field(fields.get(), "group") == storage.name() &&
                  field(fields.get(), "key") == key)
             );
         }
@@ -237,9 +233,12 @@ namespace {
             (kind == "unavailable" && std::string_view{error.category().name()} != "g-dbus-error-quark")) {
             return 1;
         }
-        if (storage.try_write("missing", {}) != error || storage.try_erase("missing") != std::unexpected{error} ||
-            storage.try_get_keys() != std::unexpected{error} || storage.try_clear() != error ||
-            osvault::try_enumerate() != std::unexpected{error} || osvault::try_clear(storage.name()) != error) {
+        if (storage.try_write("missing", {}) != error ||
+            storage.try_erase("missing") != std::unexpected{error} ||
+            storage.try_get_keys() != std::unexpected{error} ||
+            storage.try_clear() != error ||
+            osvault::try_enumerate() != std::unexpected{error} ||
+            osvault::try_clear(storage.name()) != error) {
             return 1;
         }
 #ifdef OSVAULT_STATIC
@@ -248,9 +247,7 @@ namespace {
             // Exercise the backend's registered prompt overrides with a real authorization request
             error_ptr                       native{nullptr, g_error_free};
             object_ptr<SecretService> const service{
-                secret_service_open_sync(
-                    g_type_from_name("OsvaultService"), nullptr, SECRET_SERVICE_NONE, nullptr, std::out_ptr(native)
-                ),
+                secret_service_open_sync(g_type_from_name("OsvaultService"), nullptr, SECRET_SERVICE_NONE, nullptr, std::out_ptr(native)),
                 g_object_unref
             };
             if (!service) {
@@ -282,8 +279,10 @@ namespace {
         };
         return same_error([&] { (void)storage.read("missing"); }) &&
                 same_error([&] { storage.write("missing", {}); }) &&
-                same_error([&] { (void)storage.erase("missing"); }) && same_error([&] { (void)storage.get_keys(); }) &&
-                same_error([&] { storage.clear(); }) && same_error([] { (void)osvault::enumerate(); }) &&
+                same_error([&] { (void)storage.erase("missing"); }) &&
+                same_error([&] { (void)storage.get_keys(); }) &&
+                same_error([&] { storage.clear(); }) &&
+                same_error([] { (void)osvault::enumerate(); }) &&
                 same_error([&] { osvault::clear(storage.name()); })
             ? 0
             : 1;
@@ -466,15 +465,12 @@ TEST_CASE_FIXTURE(vault_fixture, "vault collection isolation" * doctest::test_su
         g_hash_table_insert(fields.get(), g_strdup("key"), g_strdup(key));
         error_ptr                                                         error{nullptr, g_error_free};
         std::unique_ptr<SecretValue, decltype(&secret_value_unref)> const value{
-            secret_value_new(
-                reinterpret_cast<char const*>(other_value.data()), other_value.size(), "application/octet-stream"
-            ),
+            secret_value_new(reinterpret_cast<char const*>(other_value.data()), other_value.size(), "application/octet-stream"),
             secret_value_unref
         };
         object_ptr<SecretItem> const item{
             secret_item_create_sync(
-                other_store.get(), nullptr, fields.get(), "osvault test", value.get(), SECRET_ITEM_CREATE_NONE, nullptr,
-                std::out_ptr(error)
+                other_store.get(), nullptr, fields.get(), "osvault test", value.get(), SECRET_ITEM_CREATE_NONE, nullptr, std::out_ptr(error)
             ),
             g_object_unref
         };
@@ -558,8 +554,7 @@ TEST_CASE_FIXTURE(vault_fixture, "vault record filtering" * doctest::test_suite(
         };
         object_ptr<SecretItem> const item{
             secret_item_create_sync(
-                store.get(), nullptr, fields.get(), "osvault test", value.get(), SECRET_ITEM_CREATE_NONE, nullptr,
-                std::out_ptr(error)
+                store.get(), nullptr, fields.get(), "osvault test", value.get(), SECRET_ITEM_CREATE_NONE, nullptr, std::out_ptr(error)
             ),
             g_object_unref
         };
@@ -644,8 +639,7 @@ TEST_CASE_FIXTURE(vault_fixture, "vault name filtering" * doctest::test_suite("n
         };
         object_ptr<SecretItem> const item{
             secret_item_create_sync(
-                store.get(), nullptr, fields.get(), "osvault test", value.get(), SECRET_ITEM_CREATE_NONE, nullptr,
-                std::out_ptr(error)
+                store.get(), nullptr, fields.get(), "osvault test", value.get(), SECRET_ITEM_CREATE_NONE, nullptr, std::out_ptr(error)
             ),
             g_object_unref
         };

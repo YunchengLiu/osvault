@@ -1,12 +1,12 @@
 #include "error.h"
 #include <format>
+#include <gio/gio.h>
+#include <glib.h>
+#include <libsecret/secret.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <system_error>
-#include <gio/gio.h>
-#include <libsecret/secret.h>
-#include <glib.h>
 
 namespace osvault::detail {
     namespace {

@@ -1,10 +1,10 @@
 #include "error.h"
+#include <MacTypes.h>
+#include <Security/SecBase.h>
 #include <format>
 #include <memory>
 #include <string>
 #include <system_error>
-#include <Security/SecBase.h>
-#include <MacTypes.h>
 
 namespace osvault::detail {
     namespace {

@@ -1,8 +1,8 @@
-#include <string_view>
-#include <system_error>
+#include "osvault/macos/error.h"
 #include <Security/SecBase.h>
 #include <doctest/doctest.h>
-#include "osvault/macos/error.h"
+#include <string_view>
+#include <system_error>
 
 TEST_CASE("macos native error mapping" * doctest::test_suite("macos")) {
     CHECK_FALSE(osvault::detail::native_error(errSecSuccess));
