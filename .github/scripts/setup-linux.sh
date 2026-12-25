@@ -26,7 +26,13 @@ esac
 sudo apt-get update
 sudo apt-get install --no-install-recommends -y "${packages[@]}"
 
-# Ubuntu 24.04 and 26.04 package procps 4.0.4, without --env for scoped fixture cleanup.
+printf '%s\n' "$tools_dir/bin" >> "$GITHUB_PATH"
+
+# Scoped fixture cleanup needs --env in both tools.
+if [[ $(pgrep --help 2>/dev/null) == *--env* && $(pkill --help 2>/dev/null) == *--env* ]]; then
+    exit 0
+fi
+
 # Build only pgrep/pkill and keep them local to this CI job.
 archive="$tools_dir/procps-ng-4.0.6.tar.xz"
 curl --fail --location --retry 3 \
@@ -41,5 +47,3 @@ pushd "$tools_dir/procps-ng-4.0.6"
 make -j2 src/pgrep src/pkill
 install -m 755 src/pgrep src/pkill "$tools_dir/bin/"
 popd
-
-printf '%s\n' "$tools_dir/bin" >> "$GITHUB_PATH"
