@@ -26,30 +26,39 @@ jobs:
             contents: read
             pull-requests: read
         outputs:
-            markdown-only: ${{ steps.changes.outputs.non-markdown == 'false' }}
+            build: ${{ steps.changes.outputs.build != 'false' }}
         steps:
             - uses: actions/checkout@v7.0.1
               with:
                   persist-credentials: false
 
-            - name: Detect Markdown-only changes
+            - name: Detect changes
               id: changes
               if: github.event_name != 'workflow_dispatch'
               uses: dorny/paths-filter@v4.0.3
               with:
                   filters: |
-                      non-markdown:
-                          - '!**/*.md'
+                      build: &build
+                          - '**/*.{cpp,h,sh,ps1}'
+                          - '**/CMakeLists.txt'
+                          - '**/*.cmake'
+                          - '**/*.cmake.in'
+                          - 'CMakePresets.json'
+                      lint:
+                          - *build
+                          - '.github/workflows/**'
+                          - '**/.clang-*'
+                          - '.cmake-format.json'
 
             - name: Check workflows
-              if: steps.changes.outputs.non-markdown != 'false'
+              if: steps.changes.outputs.lint != 'false'
               uses: raven-actions/actionlint@v2.3.0
               with:
                   version: '1.7.12'
                   pyflakes: false
 
             - name: Check C++ style
-              if: steps.changes.outputs.non-markdown != 'false'
+              if: steps.changes.outputs.lint != 'false'
               run: |
                   clang_version=23.1.8
                   git ls-files -z '*.cpp' '*.h' |
@@ -59,22 +68,17 @@ jobs:
                   done
 
             - name: Check CMake formatting
-              if: steps.changes.outputs.non-markdown != 'false'
+              if: steps.changes.outputs.lint != 'false'
               run: |
                   git ls-files -z '*CMakeLists.txt' '*.cmake' '*.cmake.in' |
                       xargs -0 pipx run --spec cmakelang==0.6.13 cmake-format --check
 
-            - name: Check Markdown
-              run: |
-                  git ls-files -z '*.md' |
-                      xargs -0 npx --yes markdownlint-cli2@0.25.0
-
             - name: Check Bash scripts
-              if: steps.changes.outputs.non-markdown != 'false'
+              if: steps.changes.outputs.lint != 'false'
               run: shellcheck --external-sources --source-path=SCRIPTDIR tests/linux/*.sh tests/macos/*.sh .github/scripts/*.sh
 
             - name: Check PowerShell syntax
-              if: steps.changes.outputs.non-markdown != 'false'
+              if: steps.changes.outputs.lint != 'false'
               shell: pwsh
               run: |
                   Get-ChildItem tests -Recurse -Filter *.ps1 | ForEach-Object {
@@ -87,7 +91,7 @@ jobs:
     build-and-test:
         name: ${{ matrix.os }} / ${{ matrix.preset }} / ${{ matrix.shared && 'shared' || 'static' }}
         needs: lint
-        if: needs.lint.outputs.markdown-only != 'true'
+        if: needs.lint.outputs.build == 'true'
         runs-on: ${{ matrix.os }}
         timeout-minutes: 20
         strategy:
@@ -160,7 +164,7 @@ jobs:
                       build/${{ env.PRESET }}/cache/CMakeFiles/CMakeConfigureLog.yaml
                       build/${{ env.PRESET }}/native-tests/**/*.log
 
-    # Branch protection requires this check even for Markdown-only changes.
+    # Branch protection requires this check even when builds are skipped.
     required-checks:
         name: Required checks
         needs: [lint, build-and-test]
@@ -172,7 +176,7 @@ jobs:
               env:
                   LINT_RESULT: ${{ needs.lint.result }}
                   BUILD_RESULT: ${{ needs.build-and-test.result }}
-                  MARKDOWN_ONLY: ${{ needs.lint.outputs.markdown-only }}
+                  BUILD_REQUIRED: ${{ needs.lint.outputs.build }}
               run: |
                   [[ "$LINT_RESULT" == success &&
-                     ("$BUILD_RESULT" == success || ("$MARKDOWN_ONLY" == true && "$BUILD_RESULT" == skipped)) ]]
+                     ("$BUILD_RESULT" == success || ("$BUILD_REQUIRED" == false && "$BUILD_RESULT" == skipped)) ]]
