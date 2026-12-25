@@ -2,30 +2,42 @@
 set -euo pipefail
 
 preset=${1:?Pass the Linux preset name}
+gcc_version=15
+llvm_version=22
 tools_dir=$(realpath -m "build/$preset/tools")
 mkdir -p "$tools_dir/bin"
 
 packages=(libsecret-1-dev libglib2.0-dev gnome-keyring)
 case "$preset" in
     linux-gcc-*)
-        # Ubuntu 24.04 needs GCC 15 for the C++23 container range constructors.
-        if ! command -v g++-15 >/dev/null; then
+        # Ubuntu 24.04 needs a newer libstdc++ for C++23 range constructors.
+        if ! command -v "g++-$gcc_version" >/dev/null; then
             sudo add-apt-repository --yes --no-update ppa:ubuntu-toolchain-r/test
-            packages+=(g++-15)
+            packages+=("g++-$gcc_version")
         fi
-        # Keep the preset's g++ name while selecting the CI toolchain.
-        ln -s /usr/bin/g++-15 "$tools_dir/bin/g++"
         ;;
-    linux-clang-*)
-        # The runner provides Clang and LLD; add the matching LLVM libraries and archive tools.
-        packages+=(libc++-21-dev libunwind-21-dev libclang-rt-21-dev llvm-21)
-        printf '%s\n' /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
+    linux-clang-libcxx-*|linux-clang-libstdcxx-*)
+        packages+=("clang-$llvm_version" "llvm-$llvm_version")
+        if [[ $preset == linux-clang-libcxx-* ]]; then
+            packages+=("lld-$llvm_version" "libc++-$llvm_version-dev"
+                       "libunwind-$llvm_version-dev" "libclang-rt-$llvm_version-dev")
+        fi
+        ;;
+    *)
+        echo "Unsupported Linux preset: $preset" >&2
+        exit 1
         ;;
 esac
 
 sudo apt-get update
 sudo apt-get install --no-install-recommends -y "${packages[@]}"
 
+if [[ $preset == linux-gcc-* ]]; then
+    compiler=$(command -v "g++-$gcc_version")
+    ln -s "$compiler" "$tools_dir/bin/g++"
+else
+    "llvm-config-$llvm_version" --bindir >> "$GITHUB_PATH"
+fi
 printf '%s\n' "$tools_dir/bin" >> "$GITHUB_PATH"
 
 # Scoped fixture cleanup needs --env in both tools.

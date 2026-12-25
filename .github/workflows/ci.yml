@@ -94,20 +94,18 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - {os: windows-2025, preset: win-msvc-dbg, shared: false}
                     - {os: windows-2025, preset: win-msvc-rel, shared: true}
                     - {os: windows-2025, preset: win-msvc-sanitize, shared: false}
                     - {os: windows-2025, preset: win-clangcl-dbg, shared: false}
-                    - {os: windows-2025, preset: win-clangcl-rel, shared: true}
                     - {os: windows-2022, preset: win-msvc-dbg, shared: false}
-                    - {os: ubuntu-latest, preset: linux-gcc-dbg, shared: false}
                     - {os: ubuntu-latest, preset: linux-gcc-rel, shared: true}
                     - {os: ubuntu-latest, preset: linux-clang-libcxx-rel, shared: true}
                     - {os: ubuntu-latest, preset: linux-clang-libcxx-sanitize, shared: false}
+                    - {os: ubuntu-latest, preset: linux-clang-libstdcxx-dbg, shared: false}
                     - {os: ubuntu-24.04, preset: linux-gcc-dbg, shared: false}
-                    - {os: macos-26, preset: macos-appleclang-dbg, shared: false}
                     - {os: macos-26, preset: macos-appleclang-rel, shared: true}
                     - {os: macos-26, preset: macos-appleclang-sanitize, shared: false}
+                    - {os: macos-26, preset: macos-clang-dbg, shared: false}
                     - {os: macos-15, preset: macos-appleclang-dbg, shared: false}
         env:
             PRESET: ${{ matrix.preset }}
@@ -133,6 +131,13 @@ jobs:
             - name: Set up Linux dependencies
               if: runner.os == 'Linux'
               run: bash .github/scripts/setup-linux.sh "$PRESET"
+
+            - name: Set up Homebrew LLVM
+              if: startsWith(matrix.preset, 'macos-clang-')
+              run: |
+                  brew install llvm
+                  llvm_prefix=$(brew --prefix llvm)
+                  echo "$llvm_prefix/bin" >> "$GITHUB_PATH"
 
             - name: Configure
               run: cmake --preset "$PRESET" -DBUILD_SHARED_LIBS="$BUILD_SHARED_LIBS"
