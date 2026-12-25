@@ -15,14 +15,16 @@ namespace osvault::detail {
         if (input.size() > encoded.max_size() / 2) {
             throw std::length_error{"Hexadecimal encoding exceeds the string size limit"};
         }
-        encoded.reserve(input.size() * 2);
-        constexpr std::string_view digits = "0123456789ABCDEF";
-        // Preserve high-bit bytes even when char is signed
-        for (auto const ch : input) {
-            auto const byte = static_cast<unsigned char>(ch);
-            encoded.push_back(digits.at(byte >> 4));
-            encoded.push_back(digits.at(byte & 0x0F));
-        }
+        encoded.resize_and_overwrite(input.size() * 2, [input](char* out, std::size_t size) noexcept {
+            constexpr std::string_view digits = "0123456789ABCDEF";
+            std::size_t                index  = 0;
+            for (auto const ch : input) {
+                auto const byte = static_cast<unsigned char>(ch);
+                out[index++]    = digits[byte >> 4];
+                out[index++]    = digits[byte & 0x0F];
+            }
+            return size;
+        });
         return encoded;
     }
 

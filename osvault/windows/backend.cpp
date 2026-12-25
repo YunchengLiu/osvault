@@ -34,7 +34,7 @@ namespace osvault::detail {
 
         [[nodiscard]] std::wstring prefix(std::string_view const group) {
             auto const encoded = std::format("osvlt/{}/", encode_hex(group));
-            return {encoded.begin(), encoded.end()};
+            return std::wstring{std::from_range, encoded};
         }
 
         [[nodiscard]] std::expected<std::wstring, std::error_code> target_name(std::string_view const group, std::string_view const key) {
@@ -43,9 +43,8 @@ namespace osvault::detail {
             if (key.size() > max_key_size(group)) {
                 return std::unexpected{std::make_error_code(std::errc::filename_too_long)};
             }
-            auto       target  = prefix(group);
-            auto const encoded = encode_hex(key);
-            target.append(encoded.begin(), encoded.end());
+            auto target = prefix(group);
+            target.append_range(encode_hex(key));
             return target;
         }
 
@@ -139,7 +138,7 @@ namespace osvault::detail {
             return std::vector<std::byte>{};
         }
         auto const bytes = std::as_bytes(std::span{record->CredentialBlob, record->CredentialBlobSize});
-        return std::vector<std::byte>{bytes.begin(), bytes.end()};
+        return std::vector<std::byte>{std::from_range, bytes};
     }
 
     std::error_code try_write(std::string_view const group, std::string_view const key, std::span<std::byte const> const value) {
