@@ -8,10 +8,11 @@ binary key-value interface for small data.
 - Named vaults, persistent entries, key and vault enumeration, and per-vault cleanup.
 - Use throwing operations or inspect failures with `std::error_code` and `std::expected`.
 - Non-interactive access without authorization or unlock prompts.
+- [Python bindings](#python) for CPython 3.12+.
 
 ## Usage
 
-### Basic
+### C++
 
 ```cpp
 #include <cstddef>
@@ -36,7 +37,7 @@ int main() {
 }
 ```
 
-### Error handling
+#### Error handling
 
 `read` and `write` throw `std::system_error` on operation failure. Use their
 `try_` counterparts to inspect the error instead. This snippet reuses `storage`
@@ -56,7 +57,7 @@ if (auto const result = storage.try_read("token"); result) {
 }
 ```
 
-### Vault management
+#### Vault management
 
 Enumerate names with stored entries, or clear a vault by name. An empty vault
 does not appear in the results. Both functions also have `try_` counterparts.
@@ -69,14 +70,47 @@ for (auto const& name : osvault::enumerate()) {
 osvault::clear("osvault-example"); // Removes all entries in this vault
 ```
 
-### Concurrency
+See the [public header](osvault/osvault.h) for the complete C++ API contract.
+
+### Python
+
+Install osvault from PyPI or [build it from source](#python-package).
+Wheels are available for Windows x64 and macOS ARM64. On Linux, pip builds
+from source using a C++23 toolchain and development headers for Python,
+[libsecret and GIO](#platform-setup).
+
+```sh
+python -m pip install osvault
+```
+
+```python
+import osvault
+
+storage = osvault.vault("osvault-example")
+storage.write("token", b"\x12\x00\xff")
+storage.write("refresh_token", b"\x34\x56")
+
+restored = storage.read("token")
+print(f"Read {len(restored)} bytes")
+print("Keys:", storage.get_keys())
+print("Vaults:", osvault.enumerate())  # Only nonempty vaults
+
+storage.erase("token")  # Returns False if already absent
+osvault.clear("osvault-example")  # Removes the remaining entries
+```
+
+The Python bindings do not expose the C++ `try_` variants. Reading a missing
+key raises `KeyError`. Invalid names and keys raise `ValueError`, and storage
+failures raise `OSError`.
+
+## Concurrency
 
 Operations are synchronous. Callers must serialize storage access within the
 same user storage context, including across vault objects, threads, and processes.
 On macOS, also coordinate direct Keychain calls that share its process-wide
 interaction setting.
 
-### Limits
+## Limits
 
 - Names and keys are case-sensitive, nonempty UTF-8 byte strings without null bytes.
 - Names and keys are metadata, not secrets; vault names do not provide application isolation.
@@ -87,15 +121,15 @@ interaction setting.
 - **Linux** requires a session D-Bus and an unlocked default Secret Service
   collection.
 
-See the [public header](osvault/osvault.h) for the complete API contract.
+## Build from source
 
-## Build
-
-Requires CMake 3.28+, Ninja, and a compiler and standard library with C++23 support.
+Both builds require CMake 3.28+, Ninja, and a compiler and standard library
+with C++23 support. Run the commands below from the repository root.
 
 ### Platform setup
 
-- **Windows:** MSVC or clang-cl with the Windows SDK.
+- **Windows:** MSVC or clang-cl with the Windows SDK in an x64 Visual Studio
+  developer shell.
 - **macOS:** Xcode or Command Line Tools. For standalone LLVM, put its
   `clang++` first on `PATH`.
 - **Linux:** install pkg-config, libsecret 0.18+, and GIO 2.48+ development files.
@@ -109,23 +143,65 @@ Requires CMake 3.28+, Ninja, and a compiler and standard library with C++23 supp
   Use libstdc++ from GCC 15 or later, or libc++ with matching libc++abi, LLD,
   compiler-rt, and LLVM libunwind.
 
-### Configure and build
+### C++ library
 
-From the repository root, list the available [presets](CMakePresets.json), then
-replace `<preset-name>` with your choice:
+Choose a [preset](CMakePresets.json) for your toolchain with `cmake --list-presets`.
 
 ```sh
-cmake --list-presets
 cmake --preset "<preset-name>"
 cmake --build --preset "<preset-name>"
 ```
 
-Libraries are static by default; configure with `-DBUILD_SHARED_LIBS=ON` for a
-shared build, or `-DOSVAULT_BUILD_TESTING=OFF` for a library-only build.
+The library is static by default. Configure with `-DBUILD_SHARED_LIBS=ON` for
+a shared library or `-DOSVAULT_BUILD_TESTING=OFF` to skip building tests.
+
+#### Install and package
+
+Use the same preset to install locally or create a ZIP for distribution.
+
+```sh
+cmake --build --preset "<preset-name>" --target install
+cmake --build --preset "<preset-name>" --target package
+```
+
+`install` writes the library, headers, and CMake package to
+`build/<preset-name>/install/`. `package` bundles the same files in
+`build/<preset-name>/package/` and can run independently of `install`.
+
+#### CMake integration
+
+Set `CMAKE_PREFIX_PATH` to the absolute path of the installation or extracted
+package when configuring your application. Link against `osvault::osvault`.
+
+```cmake
+find_package(osvault CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE osvault::osvault)
+```
+
+Use matching build configurations and C++ standard libraries for osvault and the application.
+
+For source integration, replace `find_package` with
+`add_subdirectory(path/to/osvault EXCLUDE_FROM_ALL)` and link the same target.
+
+### Python package
+
+The [Python build](python/CMakeLists.txt) also requires CPython 3.12+ with
+development headers. It compiles the C++ library, links it statically into
+the extension, and generates type stubs.
+
+```sh
+# Install directly from source
+python -m pip install .
+
+# Or build a wheel for distribution
+python -m pip wheel . -w build/wheel
+```
 
 ## Test
 
 Standalone builds enable tests by default. CMake fetches doctest using Git.
+To include Python tests, activate the environment with `osvault` installed
+and configure with `-DOSVAULT_TEST_PYTHON=ON`.
 
 - **Windows:** PowerShell (`pwsh` or `powershell`).
 - **Linux:** GNOME Keyring, D-Bus tools, `busctl`, and `jq`. On Debian/Ubuntu:
@@ -152,25 +228,3 @@ Credential Manager. Run one CTest instance at a time; tests reserve the
 For interrupted runs, stop remaining test processes before using the cleanup
 scripts for [Windows](tests/windows/cleanup.ps1), [Linux](tests/linux/cleanup.sh),
 or [macOS](tests/macos/cleanup.sh).
-
-## CMake integration
-
-After building, install from the repository root:
-
-```sh
-cmake --install "build/<preset-name>/cache"
-```
-
-The installation goes into `build/<preset-name>/install/`. Pass its absolute path
-as `-DCMAKE_PREFIX_PATH="<install-prefix>"` when configuring your application.
-After defining the application's target (`my_app` here), link the installed package:
-
-```cmake
-find_package(osvault CONFIG REQUIRED)
-target_link_libraries(my_app PRIVATE osvault::osvault)
-```
-
-Use matching build configurations and C++ standard libraries for osvault and the application.
-
-For source integration, replace `find_package` with
-`add_subdirectory(path/to/osvault EXCLUDE_FROM_ALL)` and link the same target.
