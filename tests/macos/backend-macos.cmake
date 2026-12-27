@@ -17,7 +17,8 @@ string(SHA256 session_id "${CMAKE_BINARY_DIR}")
 string(SUBSTRING "${session_id}" 0 12 session_id)
 set(session_root "${CMAKE_BINARY_DIR}/../native-tests/session-${session_id}")
 cmake_path(NORMAL_PATH session_root)
-set(native_command "${bash}" "${CMAKE_CURRENT_LIST_DIR}/run.sh" "${session_root}" home "$<TARGET_FILE:osvault-tests>")
+set(native_runner "${bash}" "${CMAKE_CURRENT_LIST_DIR}/run.sh" "${session_root}" home)
+set(native_command ${native_runner} "$<TARGET_FILE:osvault-tests>")
 add_test(NAME macos.setup COMMAND "${bash}" "${CMAKE_CURRENT_LIST_DIR}/setup.sh" "${session_root}"
                                   "$<TARGET_FILE:osvault-test-keychain>"
 )
@@ -35,9 +36,10 @@ add_test(NAME macos.cleanup COMMAND "${bash}" "${CMAKE_CURRENT_LIST_DIR}/cleanup
 set_tests_properties(macos.setup PROPERTIES FIXTURES_SETUP credentials)
 set_tests_properties(macos.cleanup PROPERTIES FIXTURES_CLEANUP credentials)
 set_tests_properties(macos.native macos.failures PROPERTIES FIXTURES_REQUIRED credentials)
+set(native_properties LABELS native RESOURCE_LOCK macos_keychain TIMEOUT 90)
 set_tests_properties(
     macos.setup macos.native vault.persistence.write vault.persistence.read macos.failures macos.cleanup
-    PROPERTIES LABELS native RESOURCE_LOCK macos_keychain TIMEOUT 90
+    PROPERTIES ${native_properties}
 )
 unset(native_command)
 unset(session_root)

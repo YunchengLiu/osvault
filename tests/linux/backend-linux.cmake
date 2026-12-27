@@ -60,8 +60,6 @@ set_tests_properties(
     linux.setup vault.persistence.write vault.persistence.read linux.failures linux.cleanup
     PROPERTIES ${native_properties} ENVIRONMENT "${native_environment}"
 )
-unset(native_properties)
-unset(native_environment)
 unset(session_bus)
 unset(session_root)
 unset(session_id)
