@@ -26,4 +26,3 @@ add_test(NAME windows.cleanup COMMAND "${powershell}" -NoLogo -NoProfile -NonInt
 )
 set_tests_properties(windows.cleanup PROPERTIES FIXTURES_CLEANUP credentials)
 set_tests_properties(vault.persistence.write vault.persistence.read windows.cleanup PROPERTIES ${native_properties})
-unset(native_properties)

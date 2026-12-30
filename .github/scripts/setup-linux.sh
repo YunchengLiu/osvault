@@ -35,6 +35,7 @@ sudo apt-get install --no-install-recommends -y "${packages[@]}"
 if [[ $preset == linux-gcc-* ]]; then
     compiler=$(command -v "g++-$gcc_version")
     ln -s "$compiler" "$tools_dir/bin/g++"
+    echo "CXX=$compiler" >> "$GITHUB_ENV"
 else
     "llvm-config-$llvm_version" --bindir >> "$GITHUB_PATH"
 fi

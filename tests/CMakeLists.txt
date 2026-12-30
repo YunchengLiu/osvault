@@ -1,4 +1,5 @@
 option(OSVAULT_USE_EXTERNAL_DOCTEST "Use an installed doctest package." OFF)
+option(OSVAULT_TEST_PYTHON "Test the installed Python package." OFF)
 
 if(OSVAULT_USE_EXTERNAL_DOCTEST)
     find_package(doctest CONFIG REQUIRED)
@@ -48,3 +49,12 @@ endif()
 
 set_tests_properties(vault.persistence.write PROPERTIES FIXTURES_SETUP persistence FIXTURES_REQUIRED credentials)
 set_tests_properties(vault.persistence.read PROPERTIES FIXTURES_REQUIRED "credentials;persistence")
+
+if(OSVAULT_TEST_PYTHON)
+    add_test(NAME python.native COMMAND ${native_runner} python -I -B
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/python/test_osvault.py"
+    )
+    set_tests_properties(
+        python.native PROPERTIES ${native_properties} FIXTURES_REQUIRED credentials ENVIRONMENT "${native_environment}"
+    )
+endif()
